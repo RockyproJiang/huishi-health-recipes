@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>慧食图谱 · 管理后台</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Inter','PingFang SC','Microsoft YaHei',sans-serif; background:#F5F0E8; color:#4A3728; min-height:100vh; }
+  ::-webkit-scrollbar { width:6px; height:6px; }
+  ::-webkit-scrollbar-thumb { background:#C4A882; border-radius:8px; }
+
+  /* ---------- Login ---------- */
+  #loginView { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(135deg,#3E2F23 0%,#6B4F3A 55%,#8B6F4E 100%); z-index:100; }
+  .login-card { background:#FFFDF8; border-radius:20px; padding:40px 44px; width:min(400px,92vw);
+    box-shadow:0 24px 60px rgba(0,0,0,.35); }
+  .login-logo { text-align:center; font-size:2.2rem; margin-bottom:4px; }
+  .login-title { text-align:center; font-weight:800; font-size:1.25rem; color:#4A3728; letter-spacing:2px; }
+  .login-sub { text-align:center; font-size:.78rem; color:#8C7B6B; margin:6px 0 24px; }
+  .field { margin-bottom:14px; }
+  .field label { display:block; font-size:.75rem; color:#8B6F4E; font-weight:600; margin-bottom:6px; }
+  .field input { width:100%; padding:11px 14px; border-radius:12px; border:1.5px solid #E0D5C5;
+    background:#FAF6EF; font-size:.9rem; color:#4A3728; outline:none; transition:border .2s; }
+  .field input:focus { border-color:#C4A882; background:#fff; }
+  .btn { border:none; cursor:pointer; border-radius:12px; font-weight:700; transition:all .2s; font-family:inherit; }
+  .btn-primary { width:100%; padding:12px; background:linear-gradient(135deg,#C4A882,#A8845C); color:#fff; font-size:.95rem; letter-spacing:4px; margin-top:8px; }
+  .btn-primary:hover { filter:brightness(1.06); transform:translateY(-1px); }
+  #loginErr { color:#C75C3A; font-size:.78rem; text-align:center; min-height:18px; margin-top:10px; }
+
+  /* ---------- Shell ---------- */
+  #adminView { display:none; min-height:100vh; }
+  .admin-shell { display:flex; min-height:100vh; }
+  .sidebar { width:220px; background:#3E2F23; color:#D8C8B0; padding:22px 14px; flex-shrink:0; display:flex; flex-direction:column; gap:4px; }
+  .brand { font-size:1.05rem; font-weight:800; color:#F5EDE0; letter-spacing:2px; padding:6px 10px 18px; border-bottom:1px solid rgba(255,255,255,.08); margin-bottom:12px; }
+  .brand small { display:block; font-weight:400; font-size:.62rem; letter-spacing:3px; color:#B8A99A; margin-top:4px; }
+  .menu-item { display:flex; align-items:center; gap:10px; padding:11px 14px; border-radius:12px; cursor:pointer; font-size:.86rem; transition:all .18s; }
+  .menu-item i { width:18px; text-align:center; }
+  .menu-item:hover { background:rgba(255,255,255,.06); color:#fff; }
+  .menu-item.active { background:linear-gradient(135deg,#C4A882,#A8845C); color:#fff; font-weight:700; }
+  .menu-gap { flex:1; }
+  .menu-logout { color:#E8A87C; }
+
+  .main { flex:1; padding:26px 30px; min-width:0; }
+  .page-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; flex-wrap:wrap; gap:10px; }
+  .page-title { font-size:1.3rem; font-weight:800; letter-spacing:1px; }
+  .head-actions { display:flex; gap:8px; align-items:center; }
+
+  /* ---------- Cards & stats ---------- */
+  .stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; margin-bottom:22px; }
+  .stat-card { background:#FFFDF8; border-radius:16px; padding:18px; border:1px solid #EDE3D3; box-shadow:0 2px 10px rgba(139,111,78,.06); }
+  .stat-card .num { font-size:1.7rem; font-weight:800; color:#8B6F4E; }
+  .stat-card .lbl { font-size:.72rem; color:#8C7B6B; margin-top:2px; }
+  .stat-card i { float:right; font-size:1.2rem; color:#D4C3A8; }
+  .stat-card { position:relative; }
+  .stat-edit { position:absolute; top:8px; right:10px; border:none; background:transparent; border-radius:8px; width:24px; height:24px; cursor:pointer; font-size:.62rem; line-height:1; opacity:0; transition:opacity .15s, background .2s; filter:grayscale(1); }
+  .stat-card:hover .stat-edit { opacity:.35; }
+  .stat-edit:hover { opacity:.9 !important; background:#F5EFE4; }
+  .stat-manual { color:#B8A99A; font-weight:500; }
+
+  .panel { background:#FFFDF8; border-radius:16px; border:1px solid #EDE3D3; box-shadow:0 2px 10px rgba(139,111,78,.06); padding:18px; margin-bottom:20px; }
+  .panel h3 { font-size:.95rem; margin-bottom:12px; color:#8B6F4E; display:flex; align-items:center; gap:8px; }
+
+  /* ---------- Table ---------- */
+  .tbl-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:.82rem; }
+  th { text-align:left; padding:10px 12px; background:#F5EFE4; color:#8B6F4E; font-weight:700; white-space:nowrap; position:sticky; top:0; }
+  td { padding:10px 12px; border-bottom:1px solid #F0E8DA; vertical-align:middle; }
+  tr:hover td { background:#FDFAF3; }
+  .avatar-mini { width:34px; height:34px; border-radius:50%; object-fit:cover; background:#E8DFD0; display:inline-flex; align-items:center; justify-content:center; color:#8B6F4E; }
+  .tag { display:inline-block; padding:3px 10px; border-radius:20px; font-size:.7rem; font-weight:600; }
+  .tag-green { background:#E8F5E9; color:#2E7D32; }
+  .tag-orange { background:#FFF3E0; color:#C0784A; }
+  .tag-gray { background:#F0EDE6; color:#8C7B6B; }
+  .tag-red { background:#FDECEA; color:#C75C3A; }
+  .tag-gold { background:#F9F1DE; color:#B8932E; }
+
+  .btn-sm { padding:6px 12px; border-radius:9px; font-size:.75rem; }
+  .btn-edit { background:#F5EFE4; color:#8B6F4E; border:1px solid #D8C8B0; }
+  .btn-edit:hover { background:#EDE0C8; }
+  .btn-del { background:#FDECEA; color:#C75C3A; border:1px solid #F0C9C2; }
+  .btn-del:hover { background:#F8DCD7; }
+  .btn-ok { background:#E8F5E9; color:#2E7D32; border:1px solid #BFE3C2; }
+  .btn-ok:hover { background:#D8EDDA; }
+  .btn-gold2 { background:linear-gradient(135deg,#C4A882,#A8845C); color:#fff; padding:9px 16px; border-radius:11px; font-size:.8rem; }
+  .btn-gold2:hover { filter:brightness(1.05); }
+
+  /* ---------- Modal ---------- */
+  .modal-mask { position:fixed; inset:0; background:rgba(40,28,18,.45); display:none; align-items:center; justify-content:center; z-index:200; backdrop-filter:blur(2px); }
+  .modal-mask.show { display:flex; }
+  .modal-box { background:#FFFDF8; border-radius:18px; width:min(560px,94vw); max-height:88vh; overflow-y:auto; padding:24px; box-shadow:0 20px 50px rgba(0,0,0,.3); }
+  .modal-box h3 { color:#4A3728; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; }
+  .modal-close { cursor:pointer; color:#8C7B6B; font-size:1.1rem; }
+  .modal-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .modal-grid .full { grid-column:1/-1; }
+  .modal-foot { display:flex; gap:10px; justify-content:flex-end; margin-top:18px; }
+  textarea { width:100%; padding:10px 14px; border-radius:12px; border:1.5px solid #E0D5C5; background:#FAF6EF; font-size:.85rem; color:#4A3728; font-family:inherit; resize:vertical; outline:none; }
+  textarea:focus, .field input:focus { border-color:#C4A882; }
+
+  .search-input { padding:9px 14px; border-radius:11px; border:1.5px solid #E0D5C5; background:#FAF6EF; font-size:.82rem; width:220px; outline:none; }
+  .search-input:focus { border-color:#C4A882; }
+  .empty-tip { text-align:center; color:#8C7B6B; padding:36px 0; font-size:.85rem; }
+  .post-imgs { display:flex; gap:5px; flex-wrap:wrap; }
+  .post-imgs img { width:44px; height:44px; object-fit:cover; border-radius:8px; }
+  .content-cell { max-width:260px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mini-input { width:64px; padding:5px 8px; border-radius:8px; border:1px solid #E0D5C5; font-size:.75rem; background:#fff; text-align:center; }
+  @media (max-width: 860px){
+    .sidebar { width:64px; padding:14px 8px; }
+    .brand { font-size:.9rem; padding-bottom:10px; } .brand small, .menu-item span { display:none; }
+    .main { padding:16px; }
+    .modal-grid { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 登录 -->
+<div id="loginView">
+  <div class="login-card">
+    <div class="login-logo">🥗</div>
+    <div class="login-title">慧食图谱 · 管理后台</div>
+    <div class="login-sub">仅限管理员访问 · 数据与内容管理中心</div>
+    <div class="field"><label>管理员账号</label><input id="loginUser" placeholder="admin" autocomplete="username"></div>
+    <div class="field"><label>密码</label><input id="loginPass" type="password" placeholder="••••" autocomplete="current-password"></div>
+    <button class="btn btn-primary" onclick="doLogin()">登 录</button>
+    <div id="loginErr"></div>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div id="adminView">
+  <div class="admin-shell">
+    <div class="sidebar">
+      <div class="brand">🥗 慧食图谱<small>ADMIN CONSOLE</small></div>
+      <div class="menu-item active" data-tab="dash" onclick="switchTab('dash')"><i class="fas fa-gauge"></i><span>数据总览</span></div>
+      <div class="menu-item" data-tab="users" onclick="switchTab('users')"><i class="fas fa-users"></i><span>用户管理</span></div>
+      <div class="menu-item" data-tab="community" onclick="switchTab('community')"><i class="fas fa-layer-group"></i><span>社区内容</span></div>
+      <div class="menu-item" data-tab="comments" onclick="switchTab('comments')"><i class="fas fa-comments"></i><span>评论管理</span></div>
+      <div class="menu-item" data-tab="products" onclick="switchTab('products')"><i class="fas fa-store"></i><span>商店管理</span></div>
+      <div class="menu-item" data-tab="orders" onclick="switchTab('orders')"><i class="fas fa-receipt"></i><span>订单记录</span></div>
+      <div class="menu-item" data-tab="data" onclick="switchTab('data')"><i class="fas fa-database"></i><span>健康数据</span></div>
+      <div class="menu-gap"></div>
+      <div class="menu-item menu-logout" onclick="doLogout()"><i class="fas fa-sign-out-alt"></i><span>退出登录</span></div>
+    </div>
+
+    <div class="main">
+      <!-- 总览 -->
+      <div class="tab-page" id="tab-dash">
+        <div class="page-head"><div class="page-title">📊 数据总览</div><div class="head-actions"><button class="btn btn-gold2" onclick="loadDash()"><i class="fas fa-rotate"></i> 刷新</button></div></div>
+        <div class="stats-grid" id="statsGrid"></div>
+        <div class="panel"><h3><i class="fas fa-fire"></i> 积分Top用户</h3><div id="topUsers"></div></div>
+        <div class="panel"><h3><i class="fas fa-chart-line"></i> 近7日社区发帖</h3><div id="posts7d"></div></div>
+      </div>
+
+      <!-- 用户 -->
+      <div class="tab-page" id="tab-users" style="display:none">
+        <div class="page-head"><div class="page-title">👥 用户管理</div>
+          <div class="head-actions"><input class="search-input" id="userSearch" placeholder="搜索用户名…" oninput="renderUsers()">
+          <button class="btn btn-gold2" onclick="loadUsers()"><i class="fas fa-rotate"></i> 刷新</button></div></div>
+        <div class="panel"><div class="tbl-wrap"><table id="usersTable"></table></div></div>
+      </div>
+
+      <!-- 社区 -->
+      <div class="tab-page" id="tab-community" style="display:none">
+        <div class="page-head"><div class="page-title">🗂️ 社区内容管理</div>
+          <div class="head-actions">
+            <select class="search-input" id="postStatusFilter" onchange="loadPosts()">
+              <option value="all">全部状态</option><option value="approved">已发布</option>
+              <option value="pending">待审核</option><option value="hidden">已隐藏</option>
+            </select>
+            <button class="btn btn-gold2" onclick="loadPosts()"><i class="fas fa-rotate"></i> 刷新</button></div></div>
+        <div class="panel"><div class="tbl-wrap"><table id="postsTable"></table></div></div>
+      </div>
+
+      <!-- 评论 -->
+      <div class="tab-page" id="tab-comments" style="display:none">
+        <div class="page-head"><div class="page-title">💬 评论管理</div>
+          <div class="head-actions"><button class="btn btn-gold2" onclick="loadComments()"><i class="fas fa-rotate"></i> 刷新</button></div></div>
+        <div class="panel"><div class="tbl-wrap"><table id="commentsTable"></table></div></div>
+      </div>
+
+      <!-- 商品 -->
+      <div class="tab-page" id="tab-products" style="display:none">
+        <div class="page-head"><div class="page-title">🛍️ 商店管理（自有产品渠道）</div>
+          <div class="head-actions"><button class="btn btn-gold2" onclick="openProductModal()"><i class="fas fa-plus"></i> 新增商品</button>
+          <button class="btn btn-gold2" onclick="loadProducts()"><i class="fas fa-rotate"></i> 刷新</button></div></div>
+        <div class="panel"><div class="tbl-wrap"><table id="productsTable"></table></div></div>
+      </div>
+
+      <!-- 订单 -->
+      <div class="tab-page" id="tab-orders" style="display:none">
+        <div class="page-head"><div class="page-title">🧾 订单记录</div>
+          <div class="head-actions"><button class="btn btn-gold2" onclick="loadOrders()"><i class="fas fa-rotate"></i> 刷新</button></div></div>
+        <div class="panel"><div class="tbl-wrap"><table id="ordersTable"></table></div></div>
+      </div>
+
+      <!-- 健康数据 -->
+      <div class="tab-page" id="tab-data" style="display:none">
+        <div class="page-head"><div class="page-title">🌿 用户健康数据（舌诊 / 运动）</div>
+          <div class="head-actions"><button class="btn btn-gold2" onclick="loadHealthData()"><i class="fas fa-rotate"></i> 刷新</button></div></div>
+        <div class="panel"><h3>📷 舌诊记录</h3><div class="tbl-wrap"><table id="tongueTable"></table></div></div>
+        <div class="panel"><h3>🏃 运动记录</h3><div class="tbl-wrap"><table id="exerciseTable"></table></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 通用编辑弹窗 -->
+<div class="modal-mask" id="editModal">
+  <div class="modal-box">
+    <h3><span id="modalTitle">编辑</span><span class="modal-close" onclick="closeModal()">✕</span></h3>
+    <div id="modalBody"></div>
+    <div class="modal-foot">
+      <button class="btn btn-sm btn-edit" style="padding:9px 18px" onclick="closeModal()">取消</button>
+      <button class="btn btn-gold2" onclick="saveModal()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let csrfToken = '';
+async function api(path, opts = {}) {
+  opts.headers = Object.assign({'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken}, opts.headers || {});
+  opts.credentials = 'same-origin';
+  const res = await fetch(path, opts);
+  if (res.status === 401) { showLogin(); throw new Error('请先登录'); }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || '请求失败');
+  return data;
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function init() {
+  try { csrfToken = (await (await fetch('/csrf_token', {credentials:'same-origin'})).json()).csrf_token; } catch(e) {}
+  try {
+    const s = await api('/admin/api/session');
+    s.logged_in ? showAdmin() : showLogin();
+  } catch(e) { showLogin(); }
+}
+
+function showLogin() {
+  document.getElementById('loginView').style.display = 'flex';
+  document.getElementById('adminView').style.display = 'none';
+}
+function showAdmin() {
+  document.getElementById('loginView').style.display = 'none';
+  document.getElementById('adminView').style.display = 'block';
+  loadDash();
+}
+
+async function doLogin() {
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value.trim();
+  document.getElementById('loginErr').textContent = '';
+  try {
+    await api('/admin/api/login', {method:'POST', body: JSON.stringify({username:u, password:p})});
+    showAdmin();
+  } catch(e) { document.getElementById('loginErr').textContent = e.message; }
+}
+async function doLogout() {
+  await api('/admin/api/logout', {method:'POST'});
+  showLogin();
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.menu-item[data-tab]').forEach(m => m.classList.toggle('active', m.dataset.tab === tab));
+  document.querySelectorAll('.tab-page').forEach(p => p.style.display = ('tab-' + tab) === p.id ? 'block' : 'none');
+  if (tab === 'dash') loadDash();
+  if (tab === 'users') loadUsers();
+  if (tab === 'community') loadPosts();
+  if (tab === 'comments') loadComments();
+  if (tab === 'products') loadProducts();
+  if (tab === 'orders') loadOrders();
+  if (tab === 'data') loadHealthData();
+}
+
+/* ---------------- 总览 ---------------- */
+async function loadDash() {
+  const s = await api('/admin/api/stats');
+  const ov = s.overrides || {};
+  const cards = [
+    ['users', '用户总数', s.users, 'fa-users'], ['posts', '社区帖子', s.posts, 'fa-layer-group'],
+    ['pending_posts', '待审核', s.pending_posts, 'fa-hourglass-half'], ['comments', '评论总数', s.comments, 'fa-comments'],
+    ['total_views', '总浏览量', s.total_views, 'fa-eye'], ['total_likes', '总点赞量', s.total_likes, 'fa-heart'],
+    ['orders', '订单数', s.orders, 'fa-receipt'], ['products', '商品数', s.products, 'fa-store'],
+    ['exercises', '运动记录', s.exercises, 'fa-person-running'], ['tongues', '舌诊记录', s.tongues, 'fa-camera'],
+  ];
+  document.getElementById('statsGrid').innerHTML = cards.map(c =>
+    `<div class="stat-card"><i class="fas ${c[3]}"></i><div class="num">${c[2]}</div><div class="lbl">${c[1]}${ov[c[0]] !== undefined ? ' <span class="stat-manual">（手动）</span>' : ''}</div><button class="stat-edit" title="编辑数值" onclick="editStat('${c[0]}','${c[1]}',${c[2]})">✏️</button></div>`).join('');
+  document.getElementById('topUsers').innerHTML = '<table><tr><th>#</th><th>用户</th><th>积分</th></tr>' +
+    s.top_users.map((u,i)=>`<tr><td>${i+1}</td><td>${esc(u.username)}</td><td>${u.points}</td></tr>`).join('') + '</table>';
+  const max = Math.max(1, ...s.posts_7d.map(x=>x.c));
+  document.getElementById('posts7d').innerHTML = s.posts_7d.length ? s.posts_7d.map(x =>
+    `<div style="display:flex;align-items:center;gap:10px;margin:7px 0;">
+      <span style="width:90px;font-size:.78rem;color:#8C7B6B;">${esc(x.d)}</span>
+      <div style="flex:1;height:16px;background:#F5EFE4;border-radius:8px;overflow:hidden;">
+        <div style="width:${(x.c/max*100).toFixed(0)}%;height:100%;background:linear-gradient(90deg,#E8C56D,#C4A882);"></div></div>
+      <b style="width:30px;text-align:right;color:#8B6F4E;">${x.c}</b></div>`).join('')
+    : '<div class="empty-tip">近7日暂无发帖</div>';
+}
+
+function editStat(key, label, cur) {
+  openModal('✏️ 编辑「' + label + '」', `
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <input id="statNewVal" type="number" min="0" class="search-input" value="${cur}" style="width:100%;" placeholder="输入新的数值">
+      <div style="font-size:.72rem;color:#8C7B6B;">手动设置后将固定显示该数值，不再随自动统计变化；可点「恢复自动统计」还原。</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-gold2" style="flex:1;" onclick="saveStat('${key}')">保存</button>
+        <button class="btn" style="flex:1;" onclick="resetStat('${key}')">恢复自动统计</button>
+      </div>
+    </div>`);
+}
+async function saveStat(key) {
+  const raw = document.getElementById('statNewVal').value;
+  const v = parseInt(raw, 10);
+  if (raw === '' || isNaN(v) || v < 0) { alert('请输入非负整数'); return; }
+  await api('/admin/api/stats/' + key, { method: 'POST', body: JSON.stringify({ value: v }) });
+  closeModal();
+  loadDash();
+}
+async function resetStat(key) {
+  await api('/admin/api/stats/' + key, { method: 'DELETE' });
+  closeModal();
+  loadDash();
+}
+
+/* ---------------- 用户 ---------------- */
+let usersCache = [];
+async function loadUsers() { usersCache = (await api('/admin/api/users')).users; renderUsers(); }
+function renderUsers() {
+  const q = (document.getElementById('userSearch').value || '').toLowerCase();
+  const rows = usersCache.filter(u => !q || u.username.toLowerCase().includes(q));
+  document.getElementById('usersTable').innerHTML =
+    '<tr><th>ID</th><th>头像</th><th>用户名</th><th>积分</th><th>会员等级</th><th>身体数据</th><th>发帖</th><th>订单</th><th>注册时间</th><th>操作</th></tr>' +
+    (rows.length ? rows.map(u => `<tr>
+      <td>${u.id}</td>
+      <td>${u.avatar ? `<img class="avatar-mini" src="${esc(u.avatar)}" onerror="this.style.visibility='hidden'">` : '<span class="avatar-mini"><i class="fas fa-user"></i></span>'}</td>
+      <td><b>${esc(u.username)}</b></td>
+      <td>${u.points}</td>
+      <td><span class="tag ${u.vip_level === '普通会员' ? 'tag-gray' : 'tag-gold'}">${esc(u.vip_level)}</span></td>
+      <td style="font-size:.72rem;color:#8C7B6B;">${u.height ? u.height + 'cm · ' + u.weight + 'kg · ' + u.age + '岁 · ' + (u.gender || '?') : '未填写'}</td>
+      <td>${u.post_count}</td><td>${u.order_count}</td>
+      <td style="font-size:.72rem;">${esc(u.created_at)}</td>
+      <td><button class="btn btn-sm btn-edit" onclick='openUserModal(${JSON.stringify(u)})'>编辑</button></td>
+    </tr>`).join('') : '<tr><td colspan="10" class="empty-tip">暂无用户</td></tr>');
+}
+function openUserModal(u) {
+  openModal('编辑用户 #' + u.id, `
+    <div class="modal-grid">
+      <div class="field"><label>用户名</label><input id="mUsername" value="${esc(u.username)}"></div>
+      <div class="field"><label>积分</label><input id="mPoints" type="number" value="${u.points}"></div>
+      <div class="field"><label>会员等级</label><input id="mVip" value="${esc(u.vip_level)}" list="vipList">
+        <datalist id="vipList"><option>普通会员</option><option>月卡会员</option><option>半年会员</option><option>年卡会员</option></datalist></div>
+      <div class="field"><label>头像（/static/uploads/ 文件名或完整路径）</label><input id="mAvatar" value="${esc(u.avatar)}" placeholder="avatar_1_169xxx.png"></div>
+    </div>`);
+  modalSave = async () => {
+    await api('/admin/api/users/' + u.id, {method:'POST', body: JSON.stringify({
+      username: val('mUsername'), points: val('mPoints'), vip_level: val('mVip'), avatar: val('mAvatar')})});
+    closeModal(); loadUsers();
+  };
+}
+
+/* ---------------- 社区帖子 ---------------- */
+let postsCache = [];
+async function loadPosts() {
+  const st = document.getElementById('postStatusFilter').value;
+  postsCache = (await api('/admin/api/posts?status=' + st)).posts; renderPosts();
+}
+function statusTag(st) {
+  return {approved:'<span class="tag tag-green">已发布</span>', pending:'<span class="tag tag-orange">待审核</span>',
+          hidden:'<span class="tag tag-red">已隐藏</span>'}[st] || esc(st);
+}
+function renderPosts() {
+  document.getElementById('postsTable').innerHTML =
+    '<tr><th>ID</th><th>作者</th><th>标题/内容</th><th>图片</th><th>浏览</th><th>点赞</th><th>评论数</th><th>排序</th><th>状态</th><th>发布时间</th><th>操作</th></tr>' +
+    (postsCache.length ? postsCache.map(p => `<tr>
+      <td>${p.id}</td>
+      <td>${p.avatar ? `<img class="avatar-mini" src="${esc(p.avatar)}" onerror="this.style.visibility='hidden'">` : '<span class="avatar-mini"><i class="fas fa-user"></i></span>'}<div style="font-size:.7rem;margin-top:3px;">${esc(p.username)}</div></td>
+      <td class="content-cell"><b>${esc(p.title) || '(无标题)'}</b><div style="font-size:.7rem;color:#8C7B6B;white-space:normal;max-width:260px;">${esc((p.content||'').slice(0,60))}</div>
+        ${p.dish_name ? `<span class="tag tag-orange" style="margin-top:3px;">🔗 ${esc(p.dish_name)}</span>` : ''}</td>
+      <td><div class="post-imgs">${p.images.map(i=>`<img src="${esc(i)}">`).join('')}</div></td>
+      <td>${p.views}</td><td>${p.likes}</td><td>${p.comments_count}</td><td>${p.sort_order}</td>
+      <td>${statusTag(p.status)}</td>
+      <td style="font-size:.7rem;">${esc(p.created_at)}</td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-sm btn-edit" onclick='openPostModal(${JSON.stringify(p)})'>编辑</button>
+        ${p.status !== 'approved' ? `<button class="btn btn-sm btn-ok" onclick="quickSetStatus(${p.id},'approved')">通过</button>` : ''}
+        ${p.status !== 'hidden' ? `<button class="btn btn-sm btn-edit" onclick="quickSetStatus(${p.id},'hidden')">隐藏</button>` : ''}
+        ${p.status !== 'pending' ? `<button class="btn btn-sm btn-edit" onclick="quickSetStatus(${p.id},'pending')">待审</button>` : ''}
+        <button class="btn btn-sm btn-del" onclick="delPost(${p.id})">删除</button>
+      </td></tr>`).join('') : '<tr><td colspan="11" class="empty-tip">暂无帖子</td></tr>');
+}
+async function quickSetStatus(id, st) {
+  await api('/admin/api/posts/' + id, {method:'POST', body: JSON.stringify({status: st})});
+  loadPosts();
+}
+async function delPost(id) {
+  if (!confirm('确定删除帖子 #' + id + '？不可恢复。')) return;
+  await api('/admin/api/posts/' + id, {method:'DELETE'});
+  loadPosts();
+}
+function openPostModal(p) {
+  openModal('编辑帖子 #' + p.id, `
+    <div class="modal-grid">
+      <div class="field full"><label>标题</label><input id="mTitle" value="${esc(p.title)}"></div>
+      <div class="field full"><label>详细内容</label><textarea id="mContent" rows="4">${esc(p.content)}</textarea></div>
+      <div class="field"><label>浏览量</label><input id="mViews" type="number" value="${p.views}"></div>
+      <div class="field"><label>点赞量</label><input id="mLikes" type="number" value="${p.likes}"></div>
+      <div class="field"><label>评论数目</label><input id="mCcnt" type="number" value="${p.comments_count}"></div>
+      <div class="field"><label>排序权重</label><input id="mSort" type="number" value="${p.sort_order}"></div>
+      <div class="field"><label>关联菜品</label><input id="mDish" value="${esc(p.dish_name)}"></div>
+      <div class="field"><label>菜品类型</label><input id="mDishType" value="${esc(p.dish_type)}" placeholder="breakfast/lunch/dinner/…"></div>
+      <div class="field"><label>效果说明</label><input id="mEffect" value="${esc(p.effect_text)}"></div>
+      <div class="field"><label>状态</label><input id="mStatus" value="${esc(p.status)}" list="stList">
+        <datalist id="stList"><option>approved</option><option>pending</option><option>hidden</option></datalist></div>
+      <div class="field"><label>发布时间</label><input id="mTime" value="${esc(p.created_at)}" placeholder="2026-01-01 12:00:00"></div>
+      <div class="field"><label>作者头像（写入用户资料）</label><input id="mAvatar" value="${esc(p.avatar)}" placeholder="/static/uploads/xxx.png"></div>
+      <div class="field full"><label>图片（逗号分隔）</label><textarea id="mImgs" rows="2">${esc(p.images.join(','))}</textarea></div>
+    </div>`);
+  modalSave = async () => {
+    const body = {
+      title: val('mTitle'), content: val('mContent'), views: val('mViews'), likes: val('mLikes'),
+      comments_count: val('mCcnt'), sort_order: val('mSort'), dish_name: val('mDish'), dish_type: val('mDishType'),
+      effect_text: val('mEffect'), status: val('mStatus'), created_at: val('mTime'), author_avatar: val('mAvatar'),
+      images: val('mImgs') ? val('mImgs').split(',').map(s=>s.trim()).filter(Boolean) : []
+    };
+    await api('/admin/api/posts/' + p.id, {method:'POST', body: JSON.stringify(body)});
+    closeModal(); loadPosts();
+  };
+}
+
+/* ---------------- 评论 ---------------- */
+let commentsCache = [];
+async function loadComments() { commentsCache = (await api('/admin/api/comments')).comments; renderComments(); }
+function renderComments() {
+  document.getElementById('commentsTable').innerHTML =
+    '<tr><th>ID</th><th>帖子</th><th>用户</th><th>内容</th><th>时间</th><th>操作</th></tr>' +
+    (commentsCache.length ? commentsCache.map(c => `<tr>
+      <td>${c.id}</td><td>#${c.post_id}</td><td>${esc(c.username)}</td>
+      <td class="content-cell" style="white-space:normal;">${esc(c.content)}</td>
+      <td style="font-size:.72rem;">${esc(c.created_at)}</td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-sm btn-edit" onclick='openCommentModal(${JSON.stringify(c)})'>编辑</button>
+        <button class="btn btn-sm btn-del" onclick="delComment(${c.id})">删除</button></td></tr>`).join('')
+      : '<tr><td colspan="6" class="empty-tip">暂无评论</td></tr>');
+}
+function openCommentModal(c) {
+  openModal('编辑评论 #' + c.id, `
+    <div class="field"><label>内容</label><textarea id="mCContent" rows="3">${esc(c.content)}</textarea></div>
+    <div class="field"><label>时间</label><input id="mCTime" value="${esc(c.created_at)}"></div>`);
+  modalSave = async () => {
+    await api('/admin/api/comments/' + c.id, {method:'POST', body: JSON.stringify({content: val('mCContent'), created_at: val('mCTime')})});
+    closeModal(); loadComments();
+  };
+}
+async function delComment(id) {
+  if (!confirm('确定删除评论 #' + id + '？')) return;
+  await api('/admin/api/comments/' + id, {method:'DELETE'});
+  loadComments();
+}
+
+/* ---------------- 商品 ---------------- */
+let productsCache = [];
+async function loadProducts() { productsCache = (await api('/admin/api/products')).products; renderProducts(); }
+function renderProducts() {
+  document.getElementById('productsTable').innerHTML =
+    '<tr><th>ID</th><th>图标</th><th>名称</th><th>描述</th><th>价格¥</th><th>积分</th><th>分类</th><th>库存</th><th>排序</th><th>上架</th><th>操作</th></tr>' +
+    (productsCache.length ? productsCache.map(p => `<tr>
+      <td>${p.id}</td><td style="font-size:1.2rem;">${esc(p.icon)}</td><td><b>${esc(p.name)}</b></td>
+      <td class="content-cell" style="white-space:normal;max-width:200px;font-size:.72rem;">${esc(p.description)}</td>
+      <td>${p.price}</td><td>${p.points_cost}</td><td><span class="tag tag-gold">${esc(p.category)}</span></td>
+      <td>${p.stock}</td><td>${p.sort_order}</td>
+      <td>${p.active ? '<span class="tag tag-green">上架</span>' : '<span class="tag tag-gray">下架</span>'}</td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-sm btn-edit" onclick='openProductModal(${JSON.stringify(p)})'>编辑</button>
+        <button class="btn btn-sm ${p.active ? 'btn-edit' : 'btn-ok'}" onclick="toggleProduct(${p.id},${p.active ? 0 : 1})">${p.active ? '下架' : '上架'}</button>
+        <button class="btn btn-sm btn-del" onclick="delProduct(${p.id})">删除</button></td></tr>`).join('')
+      : '<tr><td colspan="11" class="empty-tip">暂无商品</td></tr>');
+}
+function openProductModal(p) {
+  const isNew = !p;
+  p = p || {name:'', icon:'🎁', description:'', price:0, points_cost:0, category:'养生产品', stock:99, sort_order:0, active:1};
+  openModal(isNew ? '新增商品' : '编辑商品 #' + p.id, `
+    <div class="modal-grid">
+      <div class="field"><label>名称</label><input id="mPName" value="${esc(p.name)}"></div>
+      <div class="field"><label>图标（emoji）</label><input id="mPIcon" value="${esc(p.icon)}"></div>
+      <div class="field full"><label>描述</label><textarea id="mPDesc" rows="2">${esc(p.description)}</textarea></div>
+      <div class="field"><label>价格 ¥</label><input id="mPPrice" type="number" step="0.01" value="${p.price}"></div>
+      <div class="field"><label>所需积分</label><input id="mPPoints" type="number" value="${p.points_cost}"></div>
+      <div class="field"><label>分类</label><input id="mPCat" value="${esc(p.category)}" list="catList">
+        <datalist id="catList"><option>养生产品</option><option>会员</option><option>运动</option><option>礼品</option></datalist></div>
+      <div class="field"><label>库存</label><input id="mPStock" type="number" value="${p.stock}"></div>
+      <div class="field"><label>排序</label><input id="mPSort" type="number" value="${p.sort_order}"></div>
+    </div>`);
+  modalSave = async () => {
+    const body = {name: val('mPName'), icon: val('mPIcon'), description: val('mPDesc'), price: val('mPPrice'),
+      points_cost: val('mPPoints'), category: val('mPCat'), stock: val('mPStock'), sort_order: val('mPSort'), active: 1};
+    if (isNew) await api('/admin/api/products', {method:'POST', body: JSON.stringify(body)});
+    else await api('/admin/api/products/' + p.id, {method:'POST', body: JSON.stringify(body)});
+    closeModal(); loadProducts();
+  };
+}
+async function toggleProduct(id, active) {
+  await api('/admin/api/products/' + id, {method:'POST', body: JSON.stringify({active})});
+  loadProducts();
+}
+async function delProduct(id) {
+  if (!confirm('确定删除商品 #' + id + '？')) return;
+  await api('/admin/api/products/' + id, {method:'DELETE'});
+  loadProducts();
+}
+
+/* ---------------- 订单 ---------------- */
+async function loadOrders() {
+  const orders = (await api('/admin/api/orders')).orders;
+  document.getElementById('ordersTable').innerHTML =
+    '<tr><th>ID</th><th>用户</th><th>商品</th><th>消耗积分</th><th>时间</th></tr>' +
+    (orders.length ? orders.map(o => `<tr><td>${o.id}</td><td>${esc(o.username)}</td><td>${esc(o.item_name)}</td>
+      <td>${o.points_cost}</td><td style="font-size:.72rem;">${esc(o.created_at)}</td></tr>`).join('')
+      : '<tr><td colspan="5" class="empty-tip">暂无订单</td></tr>');
+}
+
+/* ---------------- 健康数据 ---------------- */
+async function loadHealthData() {
+  const t = (await api('/admin/api/tongue_records')).records;
+  document.getElementById('tongueTable').innerHTML =
+    '<tr><th>ID</th><th>用户</th><th>舌象图</th><th>体质/症状</th><th>时间</th><th>操作</th></tr>' +
+    (t.length ? t.map(r => `<tr><td>${r.id}</td><td>${esc(r.username)}</td>
+      <td>${r.image_path ? `<img src="${esc(r.image_path)}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;">` : '-'}</td>
+      <td>${esc(r.constitution_type) || '待分析'}</td><td style="font-size:.72rem;">${esc(r.created_at)}</td>
+      <td><button class="btn btn-sm btn-edit" style="color:#C0392B;border-color:#E8B4A8;" onclick="deleteTongue(${r.id})">删除</button></td></tr>`).join('')
+      : '<tr><td colspan="6" class="empty-tip">暂无舌诊记录</td></tr>');
+  const e = (await api('/admin/api/exercises')).records;
+  document.getElementById('exerciseTable').innerHTML =
+    '<tr><th>ID</th><th>用户</th><th>类型</th><th>名称</th><th>时长</th><th>消耗</th><th>时间</th></tr>' +
+    (e.length ? e.map(r => `<tr><td>${r.id}</td><td>${esc(r.username)}</td><td>${esc(r.type)}</td><td>${esc(r.name)}</td>
+      <td>${Math.round(r.duration_seconds/60)}分钟</td><td>${r.calories.toFixed(1)} kcal</td>
+      <td style="font-size:.72rem;">${esc(r.date)}</td></tr>`).join('')
+      : '<tr><td colspan="7" class="empty-tip">暂无运动记录</td></tr>');
+}
+
+async function deleteTongue(id) {
+  if (!confirm('确定删除该舌诊记录（ID ' + id + '）？舌象图片将一并删除，不可恢复。')) return;
+  try {
+    await api('/admin/api/tongue_records/' + id, { method: 'DELETE' });
+    loadHealthData();
+  } catch (e) { alert(e.message || '删除失败'); }
+}
+
+/* ---------------- Modal helpers ---------------- */
+let modalSave = null;
+function openModal(title, bodyHtml) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = bodyHtml;
+  document.getElementById('editModal').classList.add('show');
+}
+function closeModal() { document.getElementById('editModal').classList.remove('show'); modalSave = null; }
+async function saveModal() { if (modalSave) { try { await modalSave(); } catch(e) { alert(e.message); } } }
+function val(id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; }
+
+document.getElementById('loginPass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+init();
+</script>
+</body>
+</html>

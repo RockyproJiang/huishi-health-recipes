@@ -1,0 +1,16 @@
+# 环境变量与密钥（真实密钥绝不入库）
+.env
+.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+
+# IDE / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 输出产物
+output/
