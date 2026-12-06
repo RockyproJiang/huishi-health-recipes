@@ -1,42 +1,67 @@
-# 慧食图谱 app15（合并版）
+# 慧食图谱 · Huishi Health Recipes
 
-本工程由两条并行分支合并而成：
+基于 Flask + MySQL + DeepSeek 的 AI 饮食管理与健康推荐平台：三餐食谱推荐、体质健康分析、AI 营养师问答、舌象识别、打卡积分与会员体系。
 
-- **分支 B（app14_branchB_refactored）**：重构版——管理后台、积分商城（shop_products 表）、菜品元数据、舌诊系统提示词、图片托管（imgbb/freeimage）、CSRF 与安全响应头加固、运动计划（sport-plan.js）
-- **分支 A（appv12_branchA_fullfeatured）**：全功能版——会员中心（付费/积分兑换）、今日多维打卡（连续天数）、体测评分、舌诊结构化报告、营养洞察、跟练计时器、生产部署（gunicorn/nginx/systemd）
+## 是什么
 
-app15 = 以分支 B 为基础，完整并入分支 A 的全部功能。
+一个面向日常饮食健康管理的 Web 平台：用户记录三餐与运动，系统按体质推荐菜谱，AI 营养师答疑，舌象照片可识别并生成结构化体质报告，配合打卡积分形成日常使用闭环。
 
-## 功能清单
+## 功能
 
-| 模块 | 来源 | 说明 |
-| --- | --- | --- |
-| 管理后台 /admin | B | 用户/订单/商品/帖子/评论/舌诊记录管理 |
-| 积分商城 | B | shop_products 商品列表 + 统一兑换（兼容旧商品） |
-| 会员中心 | A | 月/季/半年/年付费方案 + 积分兑换会员 |
-| 今日任务卡 | A | 三餐/饮水/运动/舌诊四任务 + 连续打卡天数 |
-| 体测评分 | A | 饮水/膳食/运动/体质四维评分 |
-| 舌诊报告页 | A | 结构化体质报告 + 推荐菜谱 |
-| 营养洞察 | A | /nutrition_insight API |
-| 运动计时器 | A | 开始/暂停/重置/完成保存 + 跟练步骤 |
-| 运动计划 | B | sport-plan.js 运动与计划页 |
-| AI 营养师对话 | A+B | VIP 权益门控（会员每天 20 次对话 / 2 次舌诊） |
-| 社区/收藏/三餐 | 共有 | 两分支一致的模块 |
+| 模块 | 说明 |
+| --- | --- |
+| 三餐推荐 | 按体质与偏好推荐早/午/晚餐食谱 |
+| AI 营养师 | DeepSeek 驱动的对话问答，VIP 权益门控 |
+| 舌象识别 | 上传舌象照片，生成结构化体质报告与推荐菜谱 |
+| 今日任务卡 | 三餐 / 饮水 / 运动 / 舌诊四任务 + 连续打卡天数 |
+| 体测评分 | 饮水 / 膳食 / 运动 / 体质四维评分 |
+| 营养洞察 | 按历史记录生成营养分析 |
+| 运动计划与计时器 | 跟练步骤、开始/暂停/重置、完成保存 |
+| 积分商城 | 商品列表 + 积分兑换 |
+| 会员中心 | 月/季/半年/年付费方案 + 积分兑换会员 |
+| 社区 | 帖子、评论、收藏 |
+| 管理后台 | `/admin` 用户/订单/商品/帖子/评论/舌诊记录管理 |
 
-## 主要 API
+## 项目结构
 
-- 会员：`POST /membership/purchase`、`POST /membership/exchange`
-- 打卡汇总：`GET /checkin_today`、`GET /get_body_scores`
-- 舌诊：`POST /tongue/diagnose`、`GET /tongue/report/<id>`
-- 营养洞察：`GET /nutrition_insight`
-- 商城（B）：`GET /shop/products`、`POST /exchange`
+```
+├── app.py               # Flask 入口与路由注册
+├── app_config.py        # 配置（全部读环境变量，见 .env.example）
+├── wsgi.py              # 生产入口
+├── gunicorn.conf.py     # 生产进程配置
+├── start_server.bat     # Windows 本地启动（waitress）
+├── requirements.txt
+├── routes/              # 各业务路由（会员/打卡/舌诊/商城/社区…）
+├── models/              # 数据模型
+├── templates/           # Jinja2 页面
+├── static/              # CSS / JS / 图片
+├── data/                # 静态数据
+├── seed_demo.py         # 演示数据种子
+├── seed_products.py     # 商城商品种子
+├── deploy/              # 生产部署（nginx / systemd）
+└── .env.example         # 环境变量模板（数据库 / AI / 管理后台账号）
+```
 
-## 运行
+## 怎么用
 
 ```bat
 start_server.bat        :: Windows 本地（waitress）
 ```
 
-Linux 生产：`gunicorn -c gunicorn.conf.py wsgi:app`（见 deploy/ 目录）。
+Linux 生产：
 
-环境变量见 `.env.example`（数据库、AI、舌诊、管理后台账号）。
+```bash
+gunicorn -c gunicorn.conf.py wsgi:app
+```
+
+环境变量见 `.env.example`：MySQL 连接、DeepSeek API Key、舌诊服务、管理后台账号，全部强制走环境变量，不落代码。
+
+## 设计思路
+
+- **AI 能力门控**：营养师对话与舌诊按会员权益限流，免费用户可体验、付费用户深度使用
+- **打卡闭环**：三餐记录 + 评分 + 连续天数，把"推荐"变成"日常习惯"
+- **配置外置**：密钥与数据库凭据全部环境变量化，代码可直接公开
+
+## 技术栈
+
+Flask · MySQL · DeepSeek · waitress / gunicorn · Jinja2
